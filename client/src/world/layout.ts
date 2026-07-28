@@ -168,7 +168,7 @@ export const ROOM_PX_H = 640;
 export const MONITOR_SCREEN = { x: 334, y: 108, w: 347, h: 176 };
 
 /** Where the room owner sits — in the chair, facing the monitor. */
-export const DESK = { x: 508, y: 445 };
+export const DESK = { x: 508, y: 550 };
 
 /** Where an arriving avatar starts, roughly at the door in the art. */
 export const ROOM_DOOR = { x: 64, y: 462 };
@@ -192,4 +192,4 @@ export const VISITOR_SLOTS = [
  * chair it's sitting in — see LOUNGE_AVATAR_SCALE above for the lounge's
  * identical case (same source art, same 0.8 scale-down).
  */
-export const ROOM_AVATAR_SCALE = 4;
+export const ROOM_AVATAR_SCALE = 6;
