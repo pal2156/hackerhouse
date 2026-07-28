@@ -143,8 +143,8 @@ export class AmbientController {
   private pickNextTarget(peers: Peer[]) {
     if (this.rng() < 0.25) {
       this.wanderTarget = {
-        x: 40 + this.rng() * 400,
-        y: 90 + this.rng() * 190,
+        x: 60 + this.rng() * 900,
+        y: 160 + this.rng() * 420,
       };
       this.slot = null;
       this.station = null;

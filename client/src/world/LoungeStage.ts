@@ -1,48 +1,41 @@
 /**
- * The PixiJS side of the lounge. Kept out of React entirely — React owns
- * presence state and pushes it in via `syncUsers`, and the render loop here
- * never re-renders a component.
+ * The PixiJS side of the lounge — a single illustrated background image
+ * (walls, furniture, kitchen, fireplace, everything) with avatars and the two
+ * wandering corgis rendered on top of it, same approach RoomStage uses for
+ * its own backdrop. Kept out of React entirely — React owns presence state
+ * and pushes it in via `syncUsers`, and the render loop here never
+ * re-renders a component.
  *
- * Everything is built at native pixel resolution and the whole world container
- * is scaled by an integer factor, so the art stays crisp. The camera follows
- * the local player and clamps at the room edges.
+ * Stations (`stations.ts`) are invisible hit-zones over the matching
+ * furniture in the art, used only for click-to-open-minigame and ambient
+ * dwell slots — the furniture itself is baked into the image.
  */
 
-import { Application, Container, Sprite, Texture } from 'pixi.js';
+import { Application, Assets, Container, Graphics, Sprite } from 'pixi.js';
 
-import { Px } from '../art/PixelCanvas';
-import { METAL, OUTLINE, WALL, WOOD, shade } from '../art/palette';
+import loungeBackgroundUrl from '../assets/lounge-background.png';
 import { corgiPet, shadowSprite } from '../art/props';
-import { FLOOR_VARIANTS, baseboardTile, floorTile, wallTile, wallTopTile } from '../art/tiles';
 import type { User } from '@hackerhouse/shared';
 import { Avatar, type Facing } from './Avatar';
 import { AmbientController } from './ambient';
 import {
   ARRIVE_EPS,
   FLOOR_TOP,
-  LOUNGE_H,
+  LOUNGE_AVATAR_SCALE,
   LOUNGE_PX_H,
   LOUNGE_PX_W,
-  LOUNGE_W,
   SCRIPT_WALK_SPEED,
   STAIRS,
-  TILE,
-  WALK_SPEED,
-  WALL_ROWS,
-  WORLD_SCALE,
   clampToFloor,
   facingFromDelta,
 } from './layout';
-import { DECOR, STATIONS } from './stations';
+import { STATIONS } from './stations';
 
 /** How fast remote avatars catch up to their last broadcast position. */
 const PEER_LERP = 12;
 
-/** Camera easing — snappy enough to keep up, soft enough not to jitter. */
-const CAM_LERP = 6;
-
 /** A corgi wanders slower and lazier than the ambient human loop. */
-const PET_SPEED = WALK_SPEED * 0.55;
+const PET_SPEED = 37 * 0.55;
 
 interface Pet {
   container: Container;
@@ -52,16 +45,6 @@ interface Pet {
   timer: number;
   facingLeft: boolean;
 }
-
-/**
- * Roughly how much of the room we want on screen, in native px. The zoom is
- * derived from this so a laptop and a big monitor frame the lounge the same
- * way, instead of the monitor just showing more empty floor.
- */
-const VIEW_TARGET_W = 380;
-const VIEW_TARGET_H = 260;
-const MIN_SCALE = 2;
-const MAX_SCALE = 4;
 
 export interface LoungeCallbacks {
   onSelfMove: (x: number, y: number, facing: Facing) => void;
@@ -74,35 +57,6 @@ interface PeerTarget {
   y: number;
   facing: Facing;
   still: number;
-}
-
-/** Staircase leading up to the rooms, authored inline since it's one-of-a-kind. */
-function stairsSprite(): Px {
-  const w = 64;
-  const h = 58;
-  const p = new Px(w, h);
-
-  // Dark stairwell recess.
-  p.rect(0, 0, w, h, shade(WALL.dark, -0.45));
-
-  // Steps, receding upward and getting darker with depth.
-  for (let i = 0; i < 6; i++) {
-    const y = h - 10 - i * 8;
-    const inset = i;
-    const tone = shade(WOOD.base, -0.05 - i * 0.06);
-    p.rect(2 + inset, y, w - 4 - inset * 2, 6, tone);
-    p.hline(2 + inset, y, w - 4 - inset * 2, shade(tone, 0.28));
-    p.hline(2 + inset, y + 5, w - 4 - inset * 2, OUTLINE);
-  }
-
-  // Banisters.
-  p.rect(0, 6, 3, h - 6, METAL.dark);
-  p.rect(w - 3, 6, 3, h - 6, METAL.dark);
-  p.rect(0, 6, 3, 2, METAL.light);
-  p.rect(w - 3, 6, 3, 2, METAL.light);
-
-  p.outline(OUTLINE);
-  return p;
 }
 
 export class LoungeStage {
@@ -124,7 +78,8 @@ export class LoungeStage {
   private script: { x: number; y: number; resolve: () => void } | null = null;
   private users: User[] = [];
 
-  private cam = { x: 240, y: 200 };
+  private scale = 1;
+  private offset = { x: 0, y: 0 };
   private ro: ResizeObserver | null = null;
 
   private host: HTMLElement;
@@ -138,26 +93,24 @@ export class LoungeStage {
   async init() {
     await this.app.init({
       background: 0x0b0d12,
-      antialias: false,
-      roundPixels: true,
+      antialias: true,
       resolution: window.devicePixelRatio || 1,
       autoDensity: true,
       resizeTo: this.host,
     });
     this.host.appendChild(this.app.canvas);
 
-    this.world.scale.set(WORLD_SCALE);
     this.world.addChild(this.floorLayer);
     this.world.addChild(this.sortLayer);
     this.sortLayer.sortableChildren = true;
     this.app.stage.addChild(this.world);
 
-    this.drawFloorAndWalls();
-    this.drawProps();
+    await this.drawBackdrop();
+    this.drawStationHitZones();
     this.spawnPets();
-    this.centerCamera(true);
+    this.layout();
 
-    this.ro = new ResizeObserver(() => this.centerCamera(true));
+    this.ro = new ResizeObserver(() => this.layout());
     this.ro.observe(this.host);
 
     this.app.ticker.add((ticker) => this.tick(ticker.deltaMS / 1000));
@@ -194,7 +147,6 @@ export class LoungeStage {
 
   setSelfPosition(x: number, y: number) {
     this.selfPos = { x, y };
-    this.centerCamera(true);
   }
 
   syncUsers(users: User[], selfId: string) {
@@ -214,6 +166,7 @@ export class LoungeStage {
         // Not clickable — visiting a room only happens via the sidebar
         // roster now, so avatars are purely decorative in the lounge scene.
         av = new Avatar(u.userId, u.name);
+        av.scale.set(LOUNGE_AVATAR_SCALE);
         this.avatars.set(u.userId, av);
         this.sortLayer.addChild(av);
 
@@ -250,7 +203,6 @@ export class LoungeStage {
     this.updateSelf(dt);
     this.updatePeers(dt);
     this.updatePets(dt);
-    this.updateCamera(dt);
 
     for (const av of this.avatars.values()) av.zIndex = av.y;
   }
@@ -335,139 +287,56 @@ export class LoungeStage {
     }
   }
 
-  /** Follow the local player, clamped so the camera never leaves the room. */
-  private updateCamera(dt: number) {
-    const k = Math.min(1, CAM_LERP * dt);
-    this.cam.x += (this.selfPos.x - this.cam.x) * k;
-    this.cam.y += (this.selfPos.y - this.cam.y) * k;
-    this.applyCamera();
-  }
+  /** Contain-fit the whole illustrated lounge within whatever viewport we're given, centered. */
+  private layout() {
+    const w = this.host.clientWidth || 1;
+    const h = this.host.clientHeight || 1;
 
-  private centerCamera(snap: boolean) {
-    if (snap) this.cam = { ...this.selfPos };
-    this.applyCamera();
-  }
+    this.scale = Math.min(w / LOUNGE_PX_W, h / LOUNGE_PX_H);
+    this.offset = {
+      x: Math.round((w - LOUNGE_PX_W * this.scale) / 2),
+      y: Math.round((h - LOUNGE_PX_H * this.scale) / 2),
+    };
 
-  /**
-   * Pick an integer zoom that keeps roughly the same slice of the room visible
-   * regardless of window size. Integer-only: a fractional upscale of pixel art
-   * makes some pixels 2 screen-px and others 3, which shimmers as you walk.
-   */
-  private computeScale(vw: number, vh: number): number {
-    const framing = Math.floor(Math.min(vw / VIEW_TARGET_W, vh / VIEW_TARGET_H));
-    // Also zoom enough to cover the viewport vertically where we can, so a tall
-    // window doesn't get thick letterbox bars above and below the room.
-    const cover = Math.floor(vh / LOUNGE_PX_H);
-    return Math.max(MIN_SCALE, Math.min(MAX_SCALE, Math.max(framing, cover)));
-  }
-
-  private applyCamera() {
-    const vw = this.host.clientWidth || 1;
-    const vh = this.host.clientHeight || 1;
-
-    const scale = this.computeScale(vw, vh);
-    if (this.world.scale.x !== scale) this.world.scale.set(scale);
-
-    const worldW = LOUNGE_PX_W * scale;
-    const worldH = LOUNGE_PX_H * scale;
-
-    let x = vw / 2 - this.cam.x * scale;
-    let y = vh / 2 - this.cam.y * scale;
-
-    x = worldW <= vw ? (vw - worldW) / 2 : Math.min(0, Math.max(vw - worldW, x));
-    y = worldH <= vh ? (vh - worldH) / 2 : Math.min(0, Math.max(vh - worldH, y));
-
-    // Snap to whole screen pixels — subpixel camera positions make an upscaled
-    // pixel grid shimmer as it moves.
-    this.world.position.set(Math.round(x), Math.round(y));
+    this.world.scale.set(this.scale);
+    this.world.position.set(this.offset.x, this.offset.y);
   }
 
   // --- Static scenery --------------------------------------------------------
 
-  private drawFloorAndWalls() {
-    const floorTex = Array.from({ length: FLOOR_VARIANTS }, (_, v) => floorTile(v).toTexture());
-    const wallTex = [0, 1, 2].map((v) => wallTile(v).toTexture());
-    const topTex = wallTopTile().toTexture();
-    const baseTex = baseboardTile().toTexture();
-
-    const place = (tex: Texture, tx: number, ty: number) => {
-      const s = new Sprite(tex);
-      s.position.set(tx * TILE, ty * TILE);
-      this.floorLayer.addChild(s);
-    };
-
-    for (let ty = 0; ty < LOUNGE_H; ty++) {
-      for (let tx = 0; tx < LOUNGE_W; tx++) {
-        if (ty === 0) place(topTex, tx, ty);
-        else if (ty < WALL_ROWS - 1) place(wallTex[(tx + ty) % wallTex.length], tx, ty);
-        else if (ty === WALL_ROWS - 1) place(baseTex, tx, ty);
-        else place(floorTex[(tx * 3 + ty * 5) % floorTex.length], tx, ty);
-      }
-    }
-
-    // Stairwell, cut into the back wall.
-    const stairs = new Sprite(stairsSprite().toTexture());
-    stairs.position.set(STAIRS.x - 32, 0);
-    this.floorLayer.addChild(stairs);
+  /**
+   * The whole lounge is a single pre-rendered image — walls, furniture,
+   * kitchen, fireplace, everything lives in the art file, stretched to fill
+   * the LOUNGE_PX_W x LOUNGE_PX_H footprint. Avatars and pets render on
+   * `sortLayer`, on top of it.
+   */
+  private async drawBackdrop() {
+    const tex = await Assets.load(loungeBackgroundUrl);
+    const sprite = new Sprite(tex);
+    sprite.width = LOUNGE_PX_W;
+    sprite.height = LOUNGE_PX_H;
+    this.floorLayer.addChild(sprite);
   }
 
-  private drawProps() {
-    const shadowTex = shadowSprite(40, 12).toTexture();
-
-    const add = (
-      px: Px,
-      x: number,
-      y: number,
-      footY: number,
-      opts: { flat?: boolean; onTap?: () => void; shadow?: boolean } = {},
-    ) => {
-      const sprite = new Sprite(px.toTexture());
-      sprite.position.set(x, y);
-
-      if (opts.flat) {
-        this.floorLayer.addChild(sprite);
-        return;
-      }
-
-      const node = new Container();
-      if (opts.shadow !== false) {
-        const sh = new Sprite(shadowTex);
-        sh.anchor.set(0.5, 0.5);
-        sh.width = Math.max(20, px.w * 0.8);
-        sh.height = 8;
-        sh.alpha = 0.35;
-        sh.position.set(x + px.w / 2, footY - 2);
-        node.addChild(sh);
-      }
-      node.addChild(sprite);
-      node.zIndex = footY;
-
-      if (opts.onTap) {
-        node.eventMode = 'static';
-        node.cursor = 'pointer';
-        // `pointertap` requires the same target under the cursor at both
-        // pointerdown *and* pointerup — but the camera continuously re-centers
-        // on the self avatar's ambient wandering, so on any window where the
-        // room doesn't fully fit (most laptops), the world scrolls under a
-        // held-down cursor and the station slides out from under it before
-        // release. That silently drops the click. Firing on pointerdown
-        // sidesteps it entirely: these are static furniture, not draggable,
-        // so "press" and "tap" are the same gesture here anyway.
-        node.on('pointerdown', (e) => {
-          if (e.button === 0) opts.onTap!();
-        });
-      }
-      this.sortLayer.addChild(node);
-    };
-
-    for (const d of DECOR) {
-      add(d.sprite(), d.x, d.y, d.footY, { flat: d.flat, shadow: !d.flat });
-    }
+  /** Invisible click zones over each station's furniture, for opening minigames. */
+  private drawStationHitZones() {
+    if (!this.cb.onStationClick) return;
 
     for (const s of STATIONS) {
-      add(s.sprite(), s.x, s.y, s.footY, {
-        onTap: this.cb.onStationClick ? () => this.cb.onStationClick?.(s.id) : undefined,
+      if (!s.minigame) continue; // only the minigame stations need to be clickable
+
+      const zone = new Graphics();
+      zone.rect(0, 0, s.w, s.h);
+      zone.fill({ color: 0xffffff, alpha: 0 });
+      zone.position.set(s.x, s.y);
+      zone.eventMode = 'static';
+      zone.cursor = 'pointer';
+      // Firing on pointerdown rather than pointertap: static furniture, not
+      // draggable, so there's no reason to require matching pointerup target.
+      zone.on('pointerdown', (e) => {
+        if (e.button === 0) this.cb.onStationClick?.(s.id);
       });
+      this.floorLayer.addChild(zone);
     }
   }
 
@@ -475,8 +344,8 @@ export class LoungeStage {
   private spawnPets() {
     const shadowTex = shadowSprite(20, 8).toTexture();
     const starts = [
-      { x: 130, y: 300 },
-      { x: 230, y: 296 },
+      { x: 280, y: 600 },
+      { x: 480, y: 590 },
     ];
 
     for (const pos of starts) {
@@ -489,6 +358,7 @@ export class LoungeStage {
 
       const sprite = new Sprite(corgiPet(false).toTexture());
       container.addChild(sprite);
+      container.scale.set(LOUNGE_AVATAR_SCALE / 2);
       container.position.set(pos.x, pos.y);
       this.sortLayer.addChild(container);
 
