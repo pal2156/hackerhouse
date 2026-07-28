@@ -157,7 +157,7 @@ export class RoomStage {
         if (!isSelf) av.position.set(DESK.x, DESK.y);
         if (!isSelf || !this.script) {
           av.setFacing('up'); // back to the viewer, looking at the monitor
-          av.setActivity('sit');
+          av.setActivity(null); // standing at the desk — the art has no chair to sit in
         }
       } else if (!isSelf) {
         const slot = VISITOR_SLOTS[visitorIdx++ % VISITOR_SLOTS.length];
