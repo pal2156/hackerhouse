@@ -45,6 +45,7 @@ function House() {
     users,
     rooms,
     sessionToken,
+    deniedRoomId,
   } = useSocket();
 
   usePushNotifications({ selfId, agentDone, rooms, users });
@@ -120,6 +121,32 @@ function House() {
     setExpanded(false);
     void runner.goToLounge(activeRoomId ?? selfId);
   }, [runner, activeRoomId, selfId]);
+
+  // room:enter is fired optimistically the moment goToRoom starts its fade
+  // (see transitions.ts) — the view has already swapped to 'room' by the
+  // time the server's accept/deny reaches us. On denial (room got locked
+  // after the click, or a race with the owner locking it), bounce back out
+  // instead of leaving the visitor stranded in a room the server never
+  // actually let them into. goToLounge is a no-op while the entry animation
+  // is still mid-flight, so retry until it lands.
+  useEffect(() => {
+    if (!deniedRoomId || deniedRoomId !== activeRoomId) return;
+    let cancelled = false;
+    let timer: number;
+    const attempt = () => {
+      if (cancelled) return;
+      if (runner.isBusy) {
+        timer = window.setTimeout(attempt, 150);
+        return;
+      }
+      goToLounge();
+    };
+    attempt();
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [deniedRoomId, activeRoomId, runner, goToLounge]);
 
   // The dev shortcut skips the transition, so tell the server we're in the room
   // — otherwise presence still says 'lounge' and no avatar renders at the desk.
