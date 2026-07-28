@@ -17,24 +17,26 @@
  * routes we already know are clear.
  */
 
-export const TILE = 16;
-
-/** Integer upscale. 3x turns a 16px tile into a chunky 48px on-screen tile. */
+/** Integer upscale, used by the character name label to counter the world's own zoom. */
 export const WORLD_SCALE = 3;
 
-/** Lounge floor size, in tiles → 480x320 native. */
-export const LOUNGE_W = 30;
-export const LOUNGE_H = 20;
+/**
+ * The lounge is a single illustrated background image (see
+ * LoungeStage.drawBackdrop), same as the room. Source art is 1280x832; scaled
+ * down 0.8x to keep native-pixel coordinates in a similar range to the rest
+ * of the app — matches the room's ROOM_PX_W/H convention below.
+ */
+export const LOUNGE_PX_W = 1024;
+export const LOUNGE_PX_H = 640;
 
-export const LOUNGE_PX_W = LOUNGE_W * TILE;
-export const LOUNGE_PX_H = LOUNGE_H * TILE;
+/** Avatars are scaled up in the lounge for the same reason as the room — see ROOM_AVATAR_SCALE. */
+export const LOUNGE_AVATAR_SCALE = 4;
 
-/** Rows 0–2 are the back wall; avatars never walk above this line. */
-export const WALL_ROWS = 3;
-export const FLOOR_TOP = WALL_ROWS * TILE;
+/** Top of the walkable floor, native px — wall-mounted decor (whiteboard, window, shelves) sits above this line. */
+export const FLOOR_TOP = 150;
 
-/** The single portal between lounge and rooms. */
-export const STAIRS = { x: 240, y: 66 };
+/** The single portal between lounge and rooms — base of the staircase in the art. */
+export const STAIRS = { x: 512, y: 184 };
 
 /** Ambient walk speed, native px/sec (≈2.3 tiles a second). */
 export const WALK_SPEED = 37;
@@ -84,17 +86,20 @@ export interface Obstacle {
 }
 
 export const LOUNGE_OBSTACLES: Obstacle[] = [
-  { x: 0, y: 55, w: 40, h: 70 }, // arcade cabinet
-  { x: 70, y: 80, w: 95, h: 45 }, // ping pong table
-  { x: 55, y: 130, w: 85, h: 50 }, // pool table
-  { x: 165, y: 60, w: 55, h: 35 }, // bookshelf
-  { x: 190, y: 135, w: 115, h: 75 }, // centre co-working table + rug
-  { x: 275, y: 55, w: 195, h: 75 }, // kitchen counter + fridge
-  { x: 360, y: 115, w: 115, h: 100 }, // fireplace + ottomans
-  { x: 50, y: 180, w: 80, h: 40 }, // maker desk — printer/bins
-  { x: 0, y: 210, w: 130, h: 100 }, // maker desk — workbench
-  { x: 310, y: 205, w: 55, h: 85 }, // armchair
-  { x: 355, y: 205, w: 130, h: 100 }, // sectional + side tables
+  { x: 0, y: 150, w: 95, h: 120 }, // arcade cabinet
+  { x: 158, y: 172, w: 172, h: 96 }, // ping pong table
+  { x: 126, y: 290, w: 160, h: 82 }, // pool table
+  { x: 352, y: 85, w: 92, h: 108 }, // bookshelf
+  { x: 110, y: 110, w: 146, h: 30 }, // whiteboard (base clearance)
+  { x: 394, y: 282, w: 236, h: 156 }, // centre co-working table + rug
+  { x: 594, y: 110, w: 304, h: 156 }, // kitchen counter + coffee bar
+  { x: 896, y: 70, w: 82, h: 196 }, // fridge
+  { x: 770, y: 238, w: 128, h: 212 }, // fireplace
+  { x: 694, y: 402, w: 80, h: 80 }, // beanbag (left)
+  { x: 902, y: 402, w: 80, h: 80 }, // beanbag (right)
+  { x: 660, y: 442, w: 90, h: 132 }, // armchair
+  { x: 902, y: 442, w: 122, h: 184 }, // sectional + side tables
+  { x: 0, y: 400, w: 250, h: 240 }, // maker desk — workbench/printer/bins
 ];
 
 /** Roughly an avatar's half-width — keeps feet off the furniture edge, not just its footprint. */
@@ -183,8 +188,8 @@ export const VISITOR_SLOTS = [
  * The character sprite's native 20x30 size was tuned for the old tile-drawn
  * room (1 tile = 16px, character ≈ 1 tile). Against this illustration's much
  * larger, more detailed furniture, that sprite reads as a tiny doll in a big
- * chair. Scale avatars up specifically in the Room (not the Lounge, whose
- * own backdrop is already tuned to the un-scaled character size) so a seated
- * character looks proportionate to the chair it's sitting in.
+ * chair. Scale avatars up so a seated character looks proportionate to the
+ * chair it's sitting in — see LOUNGE_AVATAR_SCALE above for the lounge's
+ * identical case (same source art, same 0.8 scale-down).
  */
 export const ROOM_AVATAR_SCALE = 4;
