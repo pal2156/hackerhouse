@@ -105,6 +105,11 @@ export class Avatar extends Container {
       // rather than sitting in it.
       if (!this.sitMask) {
         this.sitMask = new Graphics();
+        // Added to the display list so it inherits this container's transform
+        // and tracks the avatar as it moves — but `renderable = false` keeps
+        // it from also drawing itself as an opaque white block on top of the
+        // very body it's supposed to be masking.
+        this.sitMask.renderable = false;
         this.addChild(this.sitMask);
       }
       const top = this.body.y - CHAR_H;
