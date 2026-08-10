@@ -12,7 +12,7 @@
  * from A's presence:update). This component tears down the old LiveKitRoom
  * and connects to the new one via React key — never two rooms at once.
  *
- * Requires client deps (see CROSSTALK.md Builder D pins):
+ * Requires client deps (see docs/internal/CROSSTALK.md Builder D pins):
  *   @livekit/components-react, @livekit/components-styles, livekit-client
  */
 import { useEffect, useState } from 'react';
