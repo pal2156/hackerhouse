@@ -1,14 +1,22 @@
 # Hacker House
 
-An online hacker house: a social space for people coding with AI agents together.
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Node](https://img.shields.io/badge/node-%3E%3D20-brightgreen.svg)](https://nodejs.org)
 
-You code in a **real terminal running Claude Code**, embedded in the app. While
-you're waiting on your agent, you drop into a shared 2D pixel lounge and hang
-out with everyone else building — and when your agent finishes, an in-world
-character walks down the stairs to come get you.
+**A social space that knows when your AI agent is done.**
 
-The pitch is *make coding human*: the dead time waiting on an agent becomes
-social time instead of alt-tabbing to Twitter.
+![Hacker House: an in-world character fetches you from the lounge when your agent finishes](docs/hero.gif)
+
+Kick off a prompt in [Claude Code](https://claude.com/claude-code), running in
+a **real terminal embedded in the app** — not a simulation, an actual PTY.
+Instead of staring at a spinner, walk downstairs into a shared 2D pixel lounge
+and hang out with everyone else building tonight. When your agent finishes, an
+in-world character comes down the stairs to fetch you back.
+
+This isn't a chat app with a terminal bolted on, or a Gather.town clone with a
+gimmick. The social space is wired to your agent's actual run state. The pitch
+is *make coding human*: the dead time waiting on an agent becomes social time
+instead of alt-tabbing to Twitter.
 
 ## What it does
 
@@ -33,7 +41,7 @@ social time instead of alt-tabbing to Twitter.
 ## Quick start
 
 ```bash
-git clone https://github.com/kach0w/hackerhouse.git
+git clone https://github.com/pal2156/hackerhouse.git
 cd hackerhouse
 npm install
 ```
@@ -129,6 +137,10 @@ chmod +x node_modules/node-pty/prebuilds/*/spawn-helper
 
 **Voice says "LiveKit is not configured"** — set `LIVEKIT_URL`,
 `LIVEKIT_API_KEY` and `LIVEKIT_API_SECRET` in `server/.env`.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Licence
 

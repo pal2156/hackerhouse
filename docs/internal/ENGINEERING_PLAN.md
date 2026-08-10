@@ -37,12 +37,20 @@ thing you wire in, not the first thing you block on.
 
 ## 1. Repo layout
 
+Note: this tree reflects hackathon night. `PROJECT_OVERVIEW.md` and
+`ENGINEERING_PLAN.md` have since moved to `docs/internal/` as part of the
+post-hackathon open-source cleanup (along with `CROSSTALK.md`) — everything
+else below is unchanged.
+
 ```
 hackerhouse/
 ├── package.json                  # npm workspaces root
 ├── .gitignore                    # node_modules, .env, dist
-├── PROJECT_OVERVIEW.md
-├── ENGINEERING_PLAN.md
+├── docs/
+│   └── internal/
+│       ├── PROJECT_OVERVIEW.md
+│       ├── ENGINEERING_PLAN.md
+│       └── CROSSTALK.md
 ├── shared/
 │   ├── package.json
 │   └── src/

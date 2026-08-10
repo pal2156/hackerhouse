@@ -1,9 +1,10 @@
 /**
  * ⚠️ TEMPORARY — in-browser stand-in for Builder A's server.
  *
- * Mirrors the handler semantics from ENGINEERING_PLAN.md §"Builder A" (join,
- * move, room:enter with lock check, room:leave, room:lock, presence broadcast)
- * so the world frontend is fully developable before the real server is live.
+ * Mirrors the handler semantics from docs/internal/ENGINEERING_PLAN.md
+ * §"Builder A" (join, move, room:enter with lock check, room:leave,
+ * room:lock, presence broadcast) so the world frontend is fully developable
+ * before the real server is live.
  *
  * The bots here run the same `AmbientController` the real client runs, so the
  * lounge is populated and the station/slot logic gets exercised in solo dev.

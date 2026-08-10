@@ -1,6 +1,6 @@
 /**
- * The two scripted transitions from PROJECT_OVERVIEW.md, as an explicit state
- * machine.
+ * The two scripted transitions from docs/internal/PROJECT_OVERVIEW.md, as an
+ * explicit state machine.
  *
  *   Lounge → Room:  walk to stairs → fade out → swap view → fade in →
  *                   walk door→desk → terminal drops down
